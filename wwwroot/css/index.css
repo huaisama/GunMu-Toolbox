@@ -1,0 +1,263 @@
+/* ========== 基础重置与全局样式 ========== */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: #3e3e3e;
+    color: #333;
+    min-height: 100vh;
+}
+
+/* 统一处理所有带有 href 的卡片链接 */
+a {
+    text-decoration: none;
+    color: inherit;
+    display: block;
+    height: 100%;
+}
+
+/* ========== 布局容器 ========== */
+.wrapper {
+    width: 100%;
+    margin: 0 auto;
+    padding-top: 20px;
+}
+
+.content { padding: 16px; }
+
+/* ========== 卡片网格布局 ========== */
+.grid {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: 1fr;
+}
+
+/* ========== 卡片样式 ========== */
+.card {
+    background: #ffffff;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    height: 100%;
+    transition: all 0.3s ease;
+    display: flex;
+    flex-direction: column;
+}
+
+.card h2 { font-size: 18px; margin-bottom: 8px; color: #222; }
+.card p { font-size: 14px; color: #666; line-height: 1.5; }
+
+/* ========== 电脑端适配 ========== */
+@media (min-width: 768px) {
+    .wrapper { max-width: 1200px; padding-top: 40px; }
+    .content { padding: 24px; }
+    .grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (min-width: 1024px) {
+    .grid { grid-template-columns: repeat(3, 1fr); }
+    .card h2 { font-size: 20px; }
+    .card p { font-size: 15px; }
+}
+
+/* ========== 鼠标悬停动效 ========== */
+@media (hover: hover) {
+    a:hover .card {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+        background-color: #f9f9f9;
+    }
+}
+
+/* ========== 世界时钟弹窗专门样式 ========== */
+.modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.7);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+    backdrop-filter: blur(5px);
+}
+
+.modal-content {
+    background: #1e1e1e;
+    padding: 24px;
+    border-radius: 16px;
+    width: 90%;
+    max-width: 420px;
+    position: relative;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+}
+
+.close-btn {
+    position: absolute;
+    top: 16px; right: 20px;
+    font-size: 28px;
+    cursor: pointer;
+    color: #888;
+    line-height: 1;
+}
+.close-btn:hover { color: #fff; }
+
+.modal-title {
+    margin-bottom: 24px;
+    font-size: 22px;
+    color: #fff;
+    text-align: center;
+    font-weight: bold;
+}
+
+.clock-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 14px 0;
+    border-bottom: 1px solid #333;
+}
+.clock-row:last-child { border-bottom: none; }
+.city-name { color: #aaa; font-size: 15px; }
+.city-time {
+    color: #4CAF50;
+    font-size: 24px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+}
+.city-time .small {
+    font-size: 14px;
+    color: #888;
+    margin-left: 4px;
+}
+
+/* ========== 搜索框与分类按钮样式 ========== */
+.search-box {
+    max-width: 600px;
+    margin: 0 auto 16px auto;
+    padding: 0 16px;
+}
+
+#searchInput {
+    width: 100%;
+    padding: 14px 20px;
+    font-size: 16px;
+    border: none;
+    border-radius: 30px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+    outline: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    transition: all 0.3s ease;
+    backdrop-filter: blur(10px);
+}
+
+#searchInput::placeholder { color: rgba(255, 255, 255, 0.4); }
+#searchInput:focus {
+    background: rgba(255, 255, 255, 0.2);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    transform: scale(1.01);
+}
+
+/* 分类按钮容器 */
+.category-filters {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    max-width: 800px;
+    margin: 0 auto 20px auto;
+    padding: 0 16px;
+}
+
+/* 单个分类按钮 */
+.filter-btn {
+    padding: 8px 18px;
+    font-size: 14px;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 20px;
+    background: transparent;
+    color: #ccc;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.filter-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+}
+
+/* 选中的分类按钮 */
+.filter-btn.active {
+    background: #4CAF50;
+    border-color: #4CAF50;
+    color: #fff;
+    font-weight: bold;
+    box-shadow: 0 4px 12px rgba(76, 175, 80, 0.3);
+}
+
+/* 搜索时隐藏卡片的类 */
+.hidden { display: none !important; }
+
+/* 无搜索结果时的提示 */
+.no-results {
+    text-align: center;
+    color: #aaa;
+    padding: 60px 20px;
+    font-size: 16px;
+    display: none;
+}
+/* ========== 暗色模式专属样式 ========== */
+
+/* 整体背景变成深黑色 */
+html.dark-mode body {
+    background-color: #121212;
+    color: #e0e0e0;
+}
+
+/* 卡片背景变成深灰色 */
+html.dark-mode .card {
+    background: #1e1e1e;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    border: 1px solid #333;
+}
+
+/* 卡片文字颜色调整 */
+html.dark-mode .card h2 {
+    color: #ffffff;
+}
+
+html.dark-mode .card p {
+    color: #a0a0a0;
+}
+
+/* 搜索框背景 */
+html.dark-mode #searchInput {
+    background: rgba(255, 255, 255, 0.05);
+    color: #fff;
+    border: 1px solid #333;
+}
+html.dark-mode #searchInput::placeholder {
+    color: rgba(255, 255, 255, 0.3);
+}
+
+/* 分类按钮颜色 */
+html.dark-mode .filter-btn {
+    border-color: #444;
+    color: #aaa;
+}
+html.dark-mode .filter-btn:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: #fff;
+}
+html.dark-mode .filter-btn.active {
+    background: #4CAF50;
+    border-color: #4CAF50;
+    color: #fff;
+}
+
+/* 鼠标悬停时的卡片动效 */
+@media (hover: hover) {
+    html.dark-mode a:hover .card {
+        background-color: #2a2a2a;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+        border-color: #444;
+    }
+}

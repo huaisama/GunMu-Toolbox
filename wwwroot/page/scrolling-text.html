@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>滚动字幕</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0d1424; }
+
+  /* ===== 字幕舞台 ===== */
+  #stage {
+    position: fixed; inset: 0; overflow: hidden;
+    background: #0d1424; color: #7ee7ff;
+    font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+    font-size: 40px;
+  }
+  .track { position: absolute; display: flex; will-change: transform; }
+  .track.h { top: 50%; left: 0; flex-direction: row; }
+  .track.v { top: 0; left: 36px; flex-direction: column; }
+  .seg {
+    flex: none; white-space: nowrap; line-height: 1.5;
+    font-weight: 700; letter-spacing: 2px;
+    text-shadow: 0 0 24px currentColor;
+  }
+  .track.h .seg { padding-right: 100px; }
+  .track.v .seg { padding-bottom: 20px; }
+
+  /* ===== 设置按钮 ===== */
+  #settingsBtn {
+    position: fixed; right: 30px; bottom: 30px;
+    width: 50px; height: 50px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    color: #9db3d9; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; z-index: 100;
+    transition: all 0.3s ease;
+    box-shadow: 0 10px 30px -10px rgba(0,0,0,0.8);
+  }
+  #settingsBtn:hover {
+    background: rgba(255, 255, 255, 0.15);
+    color: #fff; transform: rotate(45deg);
+  }
+  #settingsBtn svg { width: 24px; height: 24px; fill: currentColor; }
+
+  /* ===== 设置面板 (默认隐藏，点击弹出) ===== */
+  #panel {
+    position: fixed; right: 30px; bottom: 90px;
+    width: 320px;
+    background: rgba(18, 25, 40, 0.85);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 20px;
+    padding: 24px;
+    display: flex; flex-direction: column; gap: 18px;
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    box-shadow: 0 20px 60px -20px rgba(0,0,0,0.9);
+    z-index: 99;
+    /* 动画状态 */
+    opacity: 0; transform: translateY(20px) scale(0.95); pointer-events: none;
+    transition: all 0.25s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+  #panel.show {
+    opacity: 1; transform: translateY(0) scale(1); pointer-events: auto;
+  }
+
+  .field {
+    display: flex; flex-direction: column; gap: 8px;
+    font-size: 12px; color: #8fa5cc; letter-spacing: 1px;
+  }
+  .field .row { display: flex; justify-content: space-between; align-items: baseline; }
+  .field b { color: #7ee7ff; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  input[type=text] {
+    width: 100%; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.1); background: rgba(0,0,0,0.3);
+    color: #e8eefc; font-size: 13px; outline: none; transition: border-color 0.2s;
+  }
+  input[type=text]:focus { border-color: #5b9dff; }
+
+  input[type=range] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 4px; border-radius: 2px;
+    background: linear-gradient(90deg, #3f7ff0, #7ee7ff); outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px;
+    border-radius: 50%; background: #fff;
+    box-shadow: 0 0 0 4px rgba(91,157,255,0.2); cursor: pointer;
+  }
+
+  .dirs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .dirs button {
+    height: 34px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.04); color: #9db3d9; font-size: 14px;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .dirs button.active {
+    background: #3f7ff0; border-color: #3f7ff0; color: #fff;
+  }
+
+  .colors { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  input[type=color] {
+    width: 100%; height: 34px; padding: 0; border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px; background: transparent; cursor: pointer;
+  }
+
+  .toggle-btn {
+    height: 40px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);
+    background: rgba(255,255,255,0.06); color: #cfe0ff;
+    font-size: 13px; letter-spacing: 2px; cursor: pointer; transition: all 0.2s;
+    margin-top: 4px;
+  }
+  .toggle-btn:hover { background: rgba(255,255,255,0.12); }
+</style>
+</head>
+<body>
+
+  <!-- 字幕舞台 -->
+  <div id="stage">
+    <div class="track h" id="track"></div>
+  </div>
+
+  <!-- 设置图标 -->
+  <button id="settingsBtn" title="打开设置">
+    <svg viewBox="0 0 24 24">
+      <path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.06-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.73,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.06,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.43-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.49-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/>
+    </svg>
+  </button>
+
+  <!-- 独立设置面板 -->
+  <div id="panel">
+    <label class="field">
+      <span>字幕内容</span>
+      <input type="text" id="textInput" placeholder="输入要滚动的文字…">
+    </label>
+
+    <div class="field">
+      <span>滚动方向</span>
+      <div class="dirs" id="dirs">
+        <button data-dir="left" class="active">←</button>
+        <button data-dir="right">→</button>
+        <button data-dir="up">↑</button>
+        <button data-dir="down">↓</button>
+      </div>
+    </div>
+
+    <label class="field">
+      <span class="row">滚动速度 <b id="speedVal">120 px/s</b></span>
+      <input type="range" id="speedInput" min="10" max="500" step="5" value="120">
+    </label>
+
+    <label class="field">
+      <span class="row">字号 <b id="sizeVal">40 px</b></span>
+      <input type="range" id="sizeInput" min="14" max="96" step="1" value="40">
+    </label>
+
+    <div class="colors">
+      <label class="field">
+        <span>文字颜色</span>
+        <input type="color" id="colorInput" value="#7ee7ff">
+      </label>
+      <label class="field">
+        <span>背景颜色</span>
+        <input type="color" id="bgInput" value="#0d1424">
+      </label>
+    </div>
+
+    <button class="toggle-btn" id="pauseBtn">⏸ 暂停</button>
+  </div>
+
+<script>
+(function(){
+  'use strict';
+
+  // 获取DOM
+  const stage = document.getElementById('stage');
+  const track = document.getElementById('track');
+  const settingsBtn = document.getElementById('settingsBtn');
+  const panel = document.getElementById('panel');
+  
+  const textInput = document.getElementById('textInput');
+  const speedInput = document.getElementById('speedInput');
+  const speedVal = document.getElementById('speedVal');
+  const sizeInput = document.getElementById('sizeInput');
+  const sizeVal = document.getElementById('sizeVal');
+  const colorInput = document.getElementById('colorInput');
+  const bgInput = document.getElementById('bgInput');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const dirs = document.getElementById('dirs');
+
+  // 状态
+  const state = {
+    text: '滚母工具箱 - 滚动字幕示例文本',
+    direction: 'left',
+    speed: 120,
+    fontSize: 40,
+    color: '#7ee7ff',
+    bg: '#0d1424',
+    paused: false
+  };
+
+  let segSize = 1;
+  let offset = 0;
+  let lastRendered = -1;
+  let lastTime = 0;
+
+  // 判断是否水平滚动
+  const isHorizontal = () => state.direction === 'left' || state.direction === 'right';
+
+  // 核心渲染与构建
+  function build() {
+    const h = isHorizontal();
+    const viewSize = h ? window.innerWidth : window.innerHeight;
+
+    track.className = 'track ' + (h ? 'h' : 'v');
+    track.innerHTML = '';
+    offset = 0;
+    lastRendered = -1;
+
+    const makeSeg = () => {
+      const s = document.createElement('span');
+      s.className = 'seg';
+      s.textContent = state.text.trim() || '　';
+      return s;
+    };
+
+    const first = makeSeg();
+    track.appendChild(first);
+    segSize = (h ? first.offsetWidth : first.offsetHeight) || 1;
+
+    // 根据屏幕尺寸填充足够多的片段
+    const count = Math.max(2, Math.ceil(viewSize / segSize) + 2);
+    for (let i = 1; i < count; i++) {
+      track.appendChild(makeSeg());
+    }
+
+    render(true);
+  }
+
+  // 渲染位置
+  function render(force) {
+    if (!force && offset === lastRendered) return;
+    lastRendered = offset;
+    const o = offset;
+    let t;
+    switch (state.direction) {
+      case 'left':  t = `translate3d(${-o}px, -50%, 0)`; break;
+      case 'right': t = `translate3d(${o - segSize}px, -50%, 0)`; break;
+      case 'up':    t = `translate3d(0, ${-o}px, 0)`; break;
+      default:      t = `translate3d(0, ${o - segSize}px, 0)`; // down
+    }
+    track.style.transform = t;
+  }
+
+  // 动画主循环
+  function loop(now) {
+    if (!lastTime) lastTime = now;
+    let dt = (now - lastTime) / 1000;
+    lastTime = now;
+    if (dt > 0.1) dt = 0.1;
+
+    if (!state.paused) {
+      offset += state.speed * dt;
+      if (offset >= segSize) offset %= segSize;
+    }
+    render(false);
+    requestAnimationFrame(loop);
+  }
+
+  // ===== 事件绑定 =====
+
+  // 设置面板开关
+  settingsBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    panel.classList.toggle('show');
+  });
+
+  // 点击页面空白处关闭面板
+  document.addEventListener('click', (e) => {
+    if (panel.classList.contains('show') && !panel.contains(e.target) && e.target !== settingsBtn) {
+      panel.classList.remove('show');
+    }
+  });
+
+  // 内容
+  textInput.value = state.text;
+  textInput.addEventListener('input', (e) => {
+    state.text = e.target.value;
+    build();
+  });
+
+  // 方向
+  dirs.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    dirs.querySelectorAll('button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.direction = btn.dataset.dir;
+    build();
+  });
+
+  // 速度
+  speedInput.addEventListener('input', (e) => {
+    state.speed = +e.target.value;
+    speedVal.textContent = state.speed + ' px/s';
+  });
+
+  // 字号
+  sizeInput.addEventListener('input', (e) => {
+    state.fontSize = +e.target.value;
+    sizeVal.textContent = state.fontSize + ' px';
+    stage.style.fontSize = state.fontSize + 'px';
+    build();
+  });
+
+  // 颜色
+  colorInput.addEventListener('input', (e) => {
+    state.color = e.target.value;
+    stage.style.color = state.color;
+  });
+  bgInput.addEventListener('input', (e) => {
+    state.bg = e.target.value;
+    stage.style.background = state.bg;
+  });
+
+  // 暂停
+  pauseBtn.addEventListener('click', () => {
+    state.paused = !state.paused;
+    pauseBtn.textContent = state.paused ? '▶ 继续' : '⏸ 暂停';
+  });
+
+  // 窗口尺寸变化
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(build, 150);
+  });
+
+  // 初始化
+  stage.style.fontSize = state.fontSize + 'px';
+  stage.style.color = state.color;
+  stage.style.background = state.bg;
+
+  build();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

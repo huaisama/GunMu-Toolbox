@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <link rel="icon" type="image/png" href="favicon.jpg">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <link rel="stylesheet" href="css/index.css">
+    <title>滚母工具箱</title>
+    <!-- 防止暗色模式刷新闪烁 -->
+    <script>
+        if (localStorage.getItem('theme') === 'dark') {
+            document.documentElement.classList.add('dark-mode');
+        }
+    </script>
+</head>
+<body>
+  <div class="wrapper" style="position: relative;">
+        <!-- 右上角并排操作区 -->
+        <div style="position: absolute; right: 20px; top: 20px; display: flex; gap: 10px; align-items: center;">
+            <button onclick="window.open('https://www.huaisama.cn/', '_blank')" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 8px 16px; border-radius: 20px; cursor: pointer; font-size: 14px; backdrop-filter: blur(10px);">
+                个人博客
+            </button>
+
+            <button id="themeToggleBtn" onclick="toggleTheme()" style="background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 8px 16px; border-radius: 20px; cursor: pointer; font-size: 14px; backdrop-filter: blur(10px);">
+                切换主题
+            </button>
+        </div>
+
+        <h1 style="color: #ffffff; text-align: center; margin-bottom: 20px;">滚母工具箱</h1>
+        
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="搜索工具 (例如：硬件、网络、哈希、端口、驱动)">
+        </div>
+
+        <div class="category-filters">
+            <button class="filter-btn active" data-filter="all">全部</button>
+            <button class="filter-btn" data-filter="hardware">硬件与外设</button>
+            <button class="filter-btn" data-filter="dev">开发与网络</button>
+            <button class="filter-btn" data-filter="daily">日常与系统</button>
+            <button class="filter-btn" data-filter="driver">硬件驱动下载</button>
+            <button class="filter-btn" data-filter="software">绝对安全下载</button>
+        </div>
+    </div>
+
+    <div id="main" class="content">
+        <div class="grid">
+            <!-- ===== 硬件与外设 ===== -->
+            <a href="javascript:void(0)" onclick="openHardwareModal()" data-category="hardware">
+                <div class="card">
+                    <h2>硬件信息</h2>
+                    <p>查看当前电脑的 CPU、内存、显卡信息</p>
+                </div>
+            </a>
+
+            <a href="javascript:void(0)" onclick="openScreenModal()" data-category="hardware">
+                <div class="card">
+                    <h2>屏幕坏点与刷新率</h2>
+                    <p>实测显示器真实刷新率，全屏纯色检测坏点</p>
+                </div>
+            </a>
+
+            <a href="javascript:void(0)" onclick="openKeyboardModal()" data-category="hardware">
+                <div class="card">
+                    <h2>键盘按键测试器</h2>
+                    <p>检测键位触发、多键无冲及机械轴体连击故障</p>
+                </div>
+            </a>
+
+            <a href="javascript:void(0)" onclick="openMouseModal()" data-category="hardware">
+                <div class="card">
+                    <h2>鼠标测试器</h2>
+                    <p>检测微动双击故障、滚轮回滚及实测回报率 (Hz)</p>
+                </div>
+            </a>
+
+            <a href="javascript:void(0)" onclick="openAudioModal()" data-category="hardware">
+                <div class="card">
+                    <h2>耳机与声道测试</h2>
+                    <p>检测左右声道、相位正反及低频下潜/扫频破音</p>
+                </div>
+            </a>
+
+            <a href="javascript:void(0)" onclick="openDiskModal()" data-category="hardware">
+                <div class="card">
+                    <h2>磁盘容量与电池状态</h2>
+                    <p>查看所有硬盘分区占用进度及笔记本电池供电状态</p>
+                </div>
+            </a>
+
+            <!-- ===== 开发与网络 ===== -->
+            <a href="javascript:void(0)" onclick="openNetworkModal()" data-category="dev">
+                <div class="card">
+                    <h2>一键网络诊断</h2>
+                    <p>查看本机内网 IP，实测国内 DNS、Steam 与 GitHub 延迟</p>
+                </div>
+            </a>
+
+            <a href="javascript:void(0)" onclick="openPortModal()" data-category="dev">
+                <div class="card">
+                    <h2>端口占用查询</h2>
+                    <p>查询本地端口占用进程并支持一键结束</p>
+                </div>
+            </a>
+
+            <a href="javascript:void(0)" onclick="openHashModal()" data-category="dev">
+                <div class="card">
+                    <h2>文件哈希校验器</h2>
+                    <p>本地计算文件 SHA-256 / SHA-1 校验码并自动比对</p>
+                </div>
+            </a>
+
+            <a href="javascript:void(0)" onclick="openCodecModal()" data-category="dev">
+                <div class="card">
+                    <h2>时间戳与编解码</h2>
+                    <p>Unix 时间戳互转、Base64 与 URL 编解码转换器</p>
+                </div>
+            </a>
+
+            <a href="https://www.json.cn/" target="_blank" data-category="dev">
+                <div class="card">
+                    <h2>JSON 格式化工具</h2>
+                    <p>格式化和美化 JSON 数据</p>
+                </div>
+            </a>
+
+            <a href="https://regex101.com/" target="_blank" data-category="dev">
+                <div class="card">
+                    <h2>正则表达式测试</h2>
+                    <p>在线测试和调试正则表达式（推荐科学上网）</p>
+                </div>
+            </a>
+
+            <a href="https://cli.im/" target="_blank" data-category="dev">
+                <div class="card">
+                    <h2>草料二维码</h2>
+                    <p>生成和解析二维码</p>
+                </div>
+            </a>
+
+                <a href="javascript:void(0)" onclick="openLanModal()" data-category="dev">
+                <div class="card">
+                    <h2>局域网扫描 & 公网IP</h2>
+                    <p>扫描同网段在线设备并查询当前公网出口 IP</p>
+                </div>
+            </a>
+
+            <a href="javascript:void(0)" onclick="openDiffModal()" data-category="dev">
+                <div class="card">
+                    <h2>文本与代码对比器</h2>
+                    <p>逐行对比两段代码或配置文本的增删差异</p>
+                </div>
+            </a>
+
+            <a href="javascript:void(0)" onclick="openObfuscateModal()" data-category="dev">
+                <div class="card">
+                    <h2>JS 代码混淆与还原</h2>
+                    <p>本地变量名十六进制混淆、字符串转义解码与格式化还原</p>
+                </div>
+            </a>
+            <!-- ===== 日常与系统 ===== -->
+            <a href="javascript:void(0)" onclick="openSysCtrlModal()" data-category="daily">
+                <div class="card">
+                    <h2>系统快捷控制台</h2>
+                    <p>一键刷新 DNS 缓存、快速拉起设备管理器/服务/环境变量</p>
+                </div>
+            </a>
+
+            <a href="javascript:void(0)" onclick="openClockModal()" data-category="daily">
+                <div class="card">
+                    <h2>世界时钟</h2>
+                    <p>查看全球多个城市的实时时间</p>
+                </div>
+            </a>
+            
+
+            <a href="javascript:void(0)" onclick="openLunarModal()" data-category="daily">
+                <div class="card">
+                    <h2>阳历农历转换</h2>
+                    <p>查询农历日期、生肖与干支纪年</p>
+                </div>
+            </a>
+
+            <a href="javascript:void(0)" onclick="openPasswordModal()" data-category="daily">
+                <div class="card">
+                    <h2>随机密码生成器</h2>
+                    <p>生成高强度的随机密码</p>
+                </div>
+            </a>
+
+            <a href="page/ruler.html" target="_blank" data-category="daily">
+                <div class="card">
+                    <h2>标尺（推荐电脑使用）</h2>
+                    <p>一个粗略的测量工具</p>
+                </div>
+            </a>
+
+            <a href="page/scrolling-text.html" target="_blank" data-category="daily">
+                <div class="card">
+                    <h2>滚动字幕</h2>
+                    <p>显示滚动的文本内容</p>
+                </div>
+            </a>
+
+            <a href="https://www.huaisama.cn/api/img" target="_blank" data-category="daily">
+                <div class="card">
+                    <h2>随机一图</h2>
+                    <p>随机返回一个图片</p>
+                </div>
+            </a>
+
+            <a href="javascript:void(0)" onclick="openProcModal()" data-category="daily">
+                <div class="card">
+                    <h2>内存大户进程雷达</h2>
+                    <p>抓出最吃内存的 Top 8 进程并支持一键强杀</p>
+                </div>
+            </a>
+
+            <a href="javascript:void(0)" onclick="openImgToolModal()" data-category="daily">
+                <div class="card">
+                    <h2>图片压缩与格式转换</h2>
+                    <p>本地无损压缩图片，支持 JPG / PNG / WebP 互转</p>
+                </div>
+            </a>
+
+            <a href="javascript:void(0)" onclick="openColorModal()" data-category="daily">
+                <div class="card">
+                    <h2>屏幕吸管拾色器</h2>
+                    <p>屏幕任意位置取色，HEX 与 RGB 色值一键转换复制</p>
+                </div>
+            </a>
+
+            <a href="javascript:void(0)" onclick="openPomoModal()" data-category="daily">
+                <div class="card">
+                    <h2>专注倒计时番茄钟</h2>
+                    <p>学习与开发专用的极简倒计时器，到点声音提醒</p>
+                </div>
+            </a>
+            <!-- ===== 硬件驱动 ===== -->
+            <a href="https://www.amd.com/zh-hans/support/download/drivers.html" target="_blank" data-category="driver">
+                <div class="card">
+                    <h2>AMD 驱动下载</h2>
+                    <p>Windows AMD 显卡驱动官方下载</p>
+                </div>
+            </a>
+            
+            <a href="https://www.nvidia.cn/software/nvidia-app/#download-now" target="_blank" data-category="driver">
+                <div class="card">
+                    <h2>NVIDIA 驱动下载</h2>
+                    <p>Windows NVIDIA 显卡驱动下载</p>
+                </div>
+            </a>
+             
+            <a href="https://www.intel.cn/content/www/cn/zh/download-center/home.html" target="_blank" data-category="driver">
+                <div class="card">
+                    <h2>I卡驱动下载</h2>
+                    <p>Windows Intel 显卡驱动下载</p>
+                </div>
+            </a>
+
+            <!-- ===== 游戏与软件 ===== -->
+            <a href="https://media.cdn.queniuqe.com/client/installer/SteamSetup.exe" target="_blank" data-category="software">
+                <div class="card">
+                    <h2>Steam 下载</h2>
+                    <p>Steam 官方下载</p>
+                </div>
+            </a>
+              
+            <a href="https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncherSetup-x86_64.exe" target="_blank" data-category="software">
+                <div class="card">
+                    <h2>Epic 下载</h2>
+                    <p>Epic 游戏平台下载</p>
+                </div>
+            </a>
+              
+            <a href="https://download.deepseek.com/desktop/dsh-latest-windows-x64.exe" target="_blank" data-category="software">
+                <div class="card">
+                    <h2>Deepseek Harness 下载</h2>
+                    <p>Deepseek Harness 下载</p>
+                </div>
+            </a>
+
+            <a href="https://www.cpuid.com/softwares/cpu-z.html" target="_blank" data-category="software">
+                <div class="card">
+                    <h2>CPU-Z 官方下载</h2>
+                    <p>最权威的处理器、主板与内存参数检测工具</p>
+                </div>
+            </a>
+
+            <a href="https://www.techpowerup.com/gpuz/" target="_blank" data-category="software">
+                <div class="card">
+                    <h2>GPU-Z 官方下载</h2>
+                    <p>显卡核心规格、显存颗粒与实时传感器检测</p>
+                </div>
+            </a>
+
+            <a href="https://crystalmark.info/en/software/crystaldiskinfo/" target="_blank" data-category="software">
+                <div class="card">
+                    <h2>CrystalDiskInfo 硬盘检测</h2>
+                    <p>检测固态/机械硬盘通电时间、温度与健康度</p>
+                </div>
+            </a>
+
+            <a href="https://www.7-zip.org/download.html" target="_blank" data-category="software">
+                <div class="card">
+                    <h2>7-Zip 开源解压</h2>
+                    <p>无广告、高压缩率的免费开源解压缩神器</p>
+                </div>
+            </a>
+
+            <a href="https://www.voidtools.com/zh-cn/" target="_blank" data-category="software">
+                <div class="card">
+                    <h2>Everything 文件秒搜</h2>
+                    <p>毫秒级全局检索电脑本地任意文件名</p>
+                </div>
+            </a>
+
+            <a href="https://rufus.ie/zh/" target="_blank" data-category="software">
+                <div class="card">
+                    <h2>Rufus 启动盘制作</h2>
+                    <p>轻量化纯净版 Windows / Linux 系统 U 盘制作工具</p>
+                </div>
+            </a>
+        </div>
+    </div>
+
+    <!-- ===== 基础交互与页面功能 ===== -->
+    <!-- 暗色/亮色主题切换 -->
+    <script src="js/theme.js"></script>
+    <!-- 顶部搜索与分类筛选 -->
+    <script src="js/ss.js"></script>
+
+    <!-- ===== 硬件与外设检测 ===== -->
+    <!-- 获取本地硬件信息 (对接 C# 后端) -->
+    <script src="js/info.js"></script>
+    <!-- 屏幕坏点与刷新率检测 -->
+    <script src="js/screen.js"></script>
+    <!-- 键盘按键与连击测试器 -->
+    <script src="js/keyboard.js"></script>
+    <!-- 鼠标微动与轮询率测试器 -->
+    <script src="js/mouse.js"></script>
+    <!-- 耳机左右声道与扫频测试 -->
+    <script src="js/audio.js"></script>
+
+    <!-- ===== 开发与网络工具 ===== -->
+    <!-- 一键网络诊断与延迟测速 (对接 C# 后端) -->
+    <script src="js/network.js"></script>
+    <!-- 本地端口占用查询 (对接 C# 后端) -->
+    <script src="js/port.js"></script>
+    <!-- 文件 SHA-256 / SHA-1 哈希校验器 -->
+    <script src="js/hash.js"></script>
+    <!-- 时间戳与 Base64 / URL 编解码转换器 -->
+    <script src="js/codec.js"></script>
+
+    <!-- ===== 日常与系统工具 ===== -->
+    <!-- Windows 系统快捷控制台 (对接 C# 后端) -->
+    <script src="js/sysctrl.js"></script>
+    <!-- 全球实时世界时钟 -->
+    <script src="js/time.js"></script>
+    <!-- 农历算法核心库 -->
+    <script src="js/lunar.js"></script>
+    <!-- 阳历农历转换弹窗交互 -->
+    <script src="js/nlzh.js"></script>
+    <!-- 随机强密码生成器 -->
+    <script src="js/password.js"></script>
+    <!-- 内存大户进程雷达 (对接 C# 后端) -->
+    <script src="js/proc.js"></script>
+    <!-- 局域网设备扫描与公网 IP 查询 (对接 C# 后端) -->
+    <script src="js/lanscan.js"></script>
+    <!-- 文本与代码差异对比器 -->
+    <script src="js/diff.js"></script>
+    <!-- 磁盘空间与电池状态 (对接 C# 后端) -->
+    <script src="js/disk.js"></script>
+    <!-- 本地图片压缩与格式转换 -->
+    <script src="js/imgtool.js"></script>
+    <!-- 屏幕吸管拾色与颜色转换 -->
+    <script src="js/color.js"></script>
+    <!-- 专注倒计时番茄钟 -->
+    <script src="js/pomodoro.js"></script>
+    <!-- JS 代码混淆与还原 -->
+    <script src="js/obfuscate.js"></script>
+</body>
+</html>

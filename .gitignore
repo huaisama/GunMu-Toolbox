@@ -1,0 +1,9 @@
+﻿# Visual Studio / .NET 编译输出与缓存
+bin/
+obj/
+ReleaseExe/
+.vs/
+*.user
+*.suo
+*.pdb
+*.log

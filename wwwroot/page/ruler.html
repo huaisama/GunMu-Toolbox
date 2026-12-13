@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>屏幕尺子 · 全屏测量</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #0f1420; /* 深色底，测量线更醒目 */
+    color: #e8edf6;
+    user-select: none; -webkit-user-select: none;
+  }
+  canvas {
+    display: block; position: fixed; inset: 0;
+    touch-action: none; cursor: crosshair;
+  }
+
+  /* ---- 控制面板 ---- */
+  .panel {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 13px;
+    background: rgba(28, 36, 54, 0.78);
+    backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 15px;
+    box-shadow: 0 10px 32px rgba(0,0,0,0.35);
+    z-index: 10;
+    flex-wrap: wrap; justify-content: center;
+    max-width: calc(100vw - 24px);
+  }
+  .divider { width: 1px; height: 22px; background: rgba(255,255,255,0.12); }
+
+  .seg {
+    display: flex; background: rgba(255,255,255,0.06);
+    border-radius: 9px; padding: 2px; gap: 2px;
+  }
+  .seg button {
+    border: 0; background: transparent; cursor: pointer;
+    font: inherit; font-size: 13px; color: #a8b4cc;
+    padding: 6px 13px; border-radius: 7px;
+    transition: all .18s ease;
+  }
+  .seg button:hover { color: #fff; }
+  .seg button.active {
+    background: rgba(74,125,255,0.9); color: #fff; font-weight: 600;
+    box-shadow: 0 1px 6px rgba(74,125,255,0.4);
+  }
+
+  .btn {
+    border: 0; background: rgba(255,255,255,0.06); cursor: pointer;
+    font: inherit; font-size: 13px; color: #a8b4cc;
+    padding: 7px 13px; border-radius: 9px;
+    transition: all .18s ease; white-space: nowrap;
+  }
+  .btn:hover { background: rgba(255,255,255,0.12); color: #fff; }
+  .btn:active { transform: scale(0.96); }
+
+  .ppi { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #a8b4cc; }
+  .ppi input[type=range] {
+    width: 92px; accent-color: #4a7dff; cursor: pointer;
+    touch-action: auto;
+  }
+  .ppi .val {
+    font-variant-numeric: tabular-nums;
+    min-width: 30px; text-align: right; color: #fff; font-weight: 600;
+  }
+
+  .hint {
+    position: fixed; left: 50%; top: 22px; transform: translateX(-50%);
+    font-size: 13px; color: rgba(232,237,246,0.45); white-space: nowrap;
+    pointer-events: none; z-index: 9; letter-spacing: 0.5px;
+    background: rgba(15,20,32,0.5);
+    padding: 6px 14px; border-radius: 20px;
+    backdrop-filter: blur(6px);
+  }
+
+  @media (max-width: 720px) {
+    .panel { gap: 7px; padding: 8px 10px; bottom: 14px; }
+    .seg button { padding: 6px 10px; font-size: 12px; }
+    .btn { padding: 6px 10px; font-size: 12px; }
+    .ppi input[type=range] { width: 66px; }
+    .hint { font-size: 11px; top: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+
+<div class="hint">在屏幕任意位置拖动 → 测量两点距离</div>
+
+<div class="panel">
+  <div class="seg" id="unitSeg">
+    <button data-unit="cm" class="active">厘米</button>
+    <button data-unit="mm">毫米</button>
+    <button data-unit="in">英寸</button>
+  </div>
+  <div class="divider"></div>
+  <label class="ppi">
+    <span>PPI</span>
+    <input type="range" id="ppiRange" min="50" max="300" step="1" value="96">
+    <span class="val" id="ppiVal">96</span>
+  </label>
+  <div class="divider"></div>
+  <button class="btn" id="clearBtn">清除</button>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+
+  let W = 0, H = 0, DPR = 1;
+
+  const state = {
+    unit: 'cm',        // cm | mm | in
+    ppi: 96,           // 每英寸像素数（校准值）
+    // 测量
+    measuring: false,
+    mStart: null,
+    mEnd: null
+  };
+
+  /* ============ 工具函数 ============ */
+
+  function roundRect(c, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  function pxPerUnit() {
+    if (state.unit === 'in') return state.ppi;
+    if (state.unit === 'mm') return state.ppi / 25.4;
+    return state.ppi / 2.54;         // cm
+  }
+
+  function fmtNum(v) {
+    if (v >= 100) return v.toFixed(0);
+    if (v >= 10) return v.toFixed(1);
+    return v.toFixed(2);
+  }
+
+  /* ============ 尺寸 ============ */
+
+  function resize() {
+    DPR = window.devicePixelRatio || 1;
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    render();
+  }
+
+  /* ============ 绘制：测量 ============ */
+
+  function drawMeasure() {
+    const a = state.mStart, b = state.mEnd;
+    if (!a || !b) return;
+
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist < 1) return;
+
+    // 连线
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = '#4a7dff';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // 端点
+    [a, b].forEach(p => {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#4a7dff';
+      ctx.stroke();
+    });
+
+    // 读数标签
+    const val = dist / pxPerUnit();
+    const unitTxt = state.unit === 'in' ? 'in' : state.unit;
+    const text = fmtNum(val) + ' ' + unitTxt;
+
+    ctx.font = '600 13px -apple-system, "Segoe UI", "PingFang SC", sans-serif';
+    const tw = ctx.measureText(text).width;
+    const padX = 10, bh = 26;
+    const bw = tw + padX * 2;
+
+    let lx = (a.x + b.x) / 2 - bw / 2;
+    let ly = (a.y + b.y) / 2 - bh - 14;
+    lx = Math.max(8, Math.min(W - bw - 8, lx));
+    ly = Math.max(8, Math.min(H - bh - 8, ly));
+
+    roundRect(ctx, lx, ly, bw, bh, 8);
+    ctx.fillStyle = 'rgba(30, 40, 60, 0.88)';
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, lx + bw / 2, ly + bh / 2 + 0.5);
+
+    ctx.restore();
+  }
+
+  /* ============ 主渲染 ============ */
+
+  function render() {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    drawMeasure();
+  }
+
+  /* ============ 交互事件 ============ */
+
+  canvas.addEventListener('pointerdown', e => {
+    const p = { x: e.clientX, y: e.clientY };
+    state.measuring = true;
+    state.mStart = p;
+    state.mEnd = p;
+
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    render();
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    if (!state.measuring) return;
+    state.mEnd = { x: e.clientX, y: e.clientY };
+    render();
+  });
+
+  function endPointer(e) {
+    if (!state.measuring) return;
+    state.measuring = false;
+
+    // 轻点（无拖动）则清除测量
+    if (state.mStart && state.mEnd) {
+      const d = Math.hypot(state.mEnd.x - state.mStart.x, state.mEnd.y - state.mStart.y);
+      if (d < 3) { state.mStart = null; state.mEnd = null; }
+    }
+
+    try {
+      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+    } catch (_) {}
+    render();
+  }
+
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+
+  // 双击清除
+  canvas.addEventListener('dblclick', () => {
+    state.mStart = null;
+    state.mEnd = null;
+    render();
+  });
+
+  /* ============ 控制面板 ============ */
+
+  const unitSeg = document.getElementById('unitSeg');
+  unitSeg.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-unit]');
+    if (!btn) return;
+    state.unit = btn.dataset.unit;
+    [...unitSeg.children].forEach(b => b.classList.toggle('active', b === btn));
+    render();
+  });
+
+  const ppiRange = document.getElementById('ppiRange');
+  const ppiVal = document.getElementById('ppiVal');
+  ppiRange.addEventListener('input', () => {
+    state.ppi = Number(ppiRange.value);
+    ppiVal.textContent = state.ppi;
+    render();
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    state.mStart = null;
+    state.mEnd = null;
+    render();
+  });
+
+  /* ============ 启动 ============ */
+
+  window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', () => setTimeout(resize, 120));
+
+  resize();
+
+})();
+</script>
+</body>
+</html>
