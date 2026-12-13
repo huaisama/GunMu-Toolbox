@@ -23,10 +23,11 @@
 		<Company>HuaiSama (www.huaisama.cn)</Company>
 		<Copyright>Copyright © 2026 HuaiSama. All rights reserved.</Copyright>
 
-		<!-- 极致轻量：依赖本机 .NET 10 运行时的单文件模式 -->
+		<!-- 极致轻量：依赖本机 .NET 10 运行时的真·单文件模式（含原生 DLL 内嵌） -->
 		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
 		<SelfContained>false</SelfContained>
 		<PublishSingleFile>true</PublishSingleFile>
+		<IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
 		<DebugType>none</DebugType>
 		<DebugSymbols>false</DebugSymbols>
 	</PropertyGroup>
