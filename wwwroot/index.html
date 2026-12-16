@@ -137,7 +137,7 @@
                 </div>
             </a>
 
-                <a href="javascript:void(0)" onclick="openLanModal()" data-category="dev">
+            <a href="javascript:void(0)" onclick="openLanModal()" data-category="dev">
                 <div class="card">
                     <h2>局域网扫描 & 公网IP</h2>
                     <p>扫描同网段在线设备并查询当前公网出口 IP</p>
@@ -157,11 +157,19 @@
                     <p>本地变量名十六进制混淆、字符串转义解码与格式化还原</p>
                 </div>
             </a>
+
             <!-- ===== 日常与系统 ===== -->
             <a href="javascript:void(0)" onclick="openSysCtrlModal()" data-category="daily">
                 <div class="card">
                     <h2>系统快捷控制台</h2>
                     <p>一键刷新 DNS 缓存、快速拉起设备管理器/服务/环境变量</p>
+                </div>
+            </a>
+
+            <a href="javascript:void(0)" onclick="openMemCleanModal()" data-category="daily">
+                <div class="card">
+                    <h2>深度内存清理</h2>
+                    <p>内核级 6 步释放工作集、系统缓存与待机列表内存</p>
                 </div>
             </a>
 
@@ -171,7 +179,6 @@
                     <p>查看全球多个城市的实时时间</p>
                 </div>
             </a>
-            
 
             <a href="javascript:void(0)" onclick="openLunarModal()" data-category="daily">
                 <div class="card">
@@ -235,6 +242,7 @@
                     <p>学习与开发专用的极简倒计时器，到点声音提醒</p>
                 </div>
             </a>
+
             <!-- ===== 硬件驱动 ===== -->
             <a href="https://drivers.amd.com/drivers/installer/26.20/whql/amd-software-adrenalin-edition-26.11.2-minimalsetup-261118_web.exe" target="_blank" data-category="driver">
                 <div class="card">
@@ -354,6 +362,8 @@
     <!-- ===== 日常与系统工具 ===== -->
     <!-- Windows 系统快捷控制台 (对接 C# 后端) -->
     <script src="js/sysctrl.js"></script>
+    <!-- 内核级 6 步深度内存清理 (对接 C# 后端) -->
+    <script src="js/memclean.js"></script>
     <!-- 全球实时世界时钟 -->
     <script src="js/time.js"></script>
     <!-- 农历算法核心库 -->
