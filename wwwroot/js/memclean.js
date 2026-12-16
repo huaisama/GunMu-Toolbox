@@ -48,7 +48,12 @@ async function executeDeepMemoryClean() {
 
     try {
         const res = await fetch('/api/memclean', { method: 'POST' });
-        const data = await res.json();
+        const rawText = await res.text();
+        if (!res.ok || !rawText) {
+            resBox.innerHTML = `<span style="color:#ef4444;font-weight:600;">接口异常：HTTP ${res.status} ${res.statusText}（响应体为空，请确认是否以最新编译的 exe 启动）</span>`;
+            return;
+        }
+        const data = JSON.parse(rawText);
 
         if (!data.ok && data.error) {
             resBox.innerHTML = `<span style="color:#ef4444;font-weight:600;">${data.error}</span>`;

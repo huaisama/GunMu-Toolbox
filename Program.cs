@@ -424,6 +424,20 @@ internal static class Program
 
                 return Results.Ok(list);
             });
+            // [接口 9] 内核级 6 步深度内存清理
+            app.MapPost("/api/memclean", async () =>
+            {
+                try
+                {
+                    var result = await Task.Run(() => MemoryCleaner.RunAll());
+                    return Results.Json(result);
+                }
+                catch (Exception ex)
+                {
+                    return Results.Json(new { ok = false, error = $"后端异常：{ex.GetType().Name} - {ex.Message}" });
+                }
+            });
+
 
             // ================= 5. 启动本地后端服务并拉起原生 WebView2 桌面窗体 =================
             int port = GetAvailablePort(5000);
@@ -562,4 +576,217 @@ internal static class Program
 
     [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
     private static extern bool IsDebuggerPresent();
+}
+
+// ================= 7. 内核级 6 步深度内存清理引擎 =================
+internal static class MemoryCleaner
+{
+    private const uint SE_PRIVILEGE_ENABLED = 0x00000002;
+    private const uint TOKEN_ADJUST_PRIVILEGES = 0x0020;
+    private const uint TOKEN_QUERY = 0x0008;
+
+    private const int SystemMemoryListInformation = 80;       // 0x50
+    private const int SystemCombinePhysicalMemoryInfo = 130; // 0x82
+    private const int SystemRegistryCacheInformation = 155;  // 0x9B
+
+    private const int MemoryEmptyWorkingSets = 2;
+    private const int MemoryFlushModifiedList = 3;
+    private const int MemoryPurgeStandbyList = 4;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LUID { public uint LowPart; public int HighPart; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct TOKEN_PRIVILEGES
+    {
+        public uint PrivilegeCount;
+        public LUID Luid;
+        public uint Attributes;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryCombineInformation
+    {
+        public IntPtr EventHandle;
+        public UIntPtr PagesCombined;
+        public uint Flags;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PERFORMANCE_INFORMATION
+    {
+        public uint cb;
+        public UIntPtr CommitTotal, CommitLimit, CommitPeak;
+        public UIntPtr PhysicalTotal, PhysicalAvailable, SystemCache;
+        public UIntPtr KernelTotal, KernelPaged, KernelNonpaged;
+        public UIntPtr PageSize;
+        public uint HandleCount, ProcessCount, ThreadCount;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryListInformation
+    {
+        public UIntPtr ZeroPageCount, FreePageCount, ModifiedPageCount;
+        public UIntPtr ModifiedNoWritePageCount, BadPageCount;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 8)]
+        public UIntPtr[] PageCountByPriority;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 8)]
+        public UIntPtr[] RepurposedPagesByPriority;
+        public UIntPtr ModifiedPageCountPageFile;
+    }
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool OpenProcessToken(IntPtr ProcessHandle, uint DesiredAccess, out IntPtr TokenHandle);
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    private static extern bool LookupPrivilegeValue(string? lpSystemName, string lpName, out LUID lpLuid);
+
+    [DllImport("advapi32.dll", SetLastError = true)]
+    private static extern bool AdjustTokenPrivileges(IntPtr TokenHandle, bool DisableAllPrivileges,
+        ref TOKEN_PRIVILEGES NewState, uint BufferLength, IntPtr PreviousState, IntPtr ReturnLength);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool CloseHandle(IntPtr hObject);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool SetSystemFileCacheSize(IntPtr MinimumFileCacheSize, IntPtr MaximumFileCacheSize, uint Flags);
+
+    [DllImport("psapi.dll", SetLastError = true)]
+    private static extern bool GetPerformanceInfo(out PERFORMANCE_INFORMATION pPerformanceInformation, uint cb);
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtSetSystemInformation(int SystemInformationClass, IntPtr SystemInformation, int SystemInformationLength);
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtQuerySystemInformation(int SystemInformationClass, IntPtr SystemInformation, int SystemInformationLength, out int ReturnLength);
+
+    private static bool EnablePrivilege(string name)
+    {
+        if (!OpenProcessToken(Process.GetCurrentProcess().Handle, TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, out IntPtr token))
+            return false;
+        try
+        {
+            if (!LookupPrivilegeValue(null, name, out LUID luid)) return false;
+            var tp = new TOKEN_PRIVILEGES { PrivilegeCount = 1, Luid = luid, Attributes = SE_PRIVILEGE_ENABLED };
+            return AdjustTokenPrivileges(token, false, ref tp, (uint)Marshal.SizeOf<TOKEN_PRIVILEGES>(), IntPtr.Zero, IntPtr.Zero)
+                   && Marshal.GetLastWin32Error() == 0;
+        }
+        finally { CloseHandle(token); }
+    }
+
+    private static (ulong totalMb, ulong availMb, long standbyMb) QuerySnapshot()
+    {
+        var pi = new PERFORMANCE_INFORMATION { cb = (uint)Marshal.SizeOf<PERFORMANCE_INFORMATION>() };
+        if (!GetPerformanceInfo(out pi, pi.cb) || pi.PageSize == UIntPtr.Zero)
+            return (0, 0, -1);
+
+        ulong page = (ulong)pi.PageSize;
+        ulong totalBytes = (ulong)pi.PhysicalTotal * page;
+        ulong availBytes = (ulong)pi.PhysicalAvailable * page;
+        long standbyMb = -1;
+
+        int size = Marshal.SizeOf<MemoryListInformation>();
+        IntPtr ptr = Marshal.AllocHGlobal(size);
+        try
+        {
+            if (NtQuerySystemInformation(SystemMemoryListInformation, ptr, size, out int ret) >= 0 && ret >= 13 * IntPtr.Size)
+            {
+                var info = Marshal.PtrToStructure<MemoryListInformation>(ptr);
+                ulong pages = 0;
+                foreach (var p in info.PageCountByPriority) pages += (ulong)p;
+                ulong standbyBytes = pages * page;
+                if (standbyBytes <= totalBytes) standbyMb = (long)(standbyBytes / 1048576ul);
+            }
+        }
+        finally { Marshal.FreeHGlobal(ptr); }
+
+        return (totalBytes / 1048576ul, availBytes / 1048576ul, standbyMb);
+    }
+
+    private static int SetMemoryListCommand(int command)
+    {
+        IntPtr ptr = Marshal.AllocHGlobal(sizeof(int));
+        try
+        {
+            Marshal.WriteInt32(ptr, command);
+            return NtSetSystemInformation(SystemMemoryListInformation, ptr, sizeof(int));
+        }
+        finally { Marshal.FreeHGlobal(ptr); }
+    }
+
+    public static object RunAll()
+    {
+        if (!EnablePrivilege("SeProfileSingleProcessPrivilege") || !EnablePrivilege("SeIncreaseQuotaPrivilege"))
+            return new { ok = false, error = "特权启用失败，请确保以管理员身份运行" };
+
+        var swTotal = Stopwatch.StartNew();
+        var before = QuerySnapshot();
+        var stepLogs = new List<object>();
+        int succeeded = 0;
+
+        var steps = new (string key, string name, Func<int> action)[]
+        {
+            ("CombinePages", "合并内存页", () => {
+                int sz = Marshal.SizeOf<MemoryCombineInformation>();
+                IntPtr p = Marshal.AllocHGlobal(sz);
+                try {
+                    Marshal.StructureToPtr(new MemoryCombineInformation(), p, false);
+                    return NtSetSystemInformation(SystemCombinePhysicalMemoryInfo, p, sz);
+                } finally { Marshal.FreeHGlobal(p); }
+            }),
+            ("WorkingSets", "清空工作集", () => SetMemoryListCommand(MemoryEmptyWorkingSets)),
+            ("FileCache", "清空文件缓存", () => {
+                IntPtr maxVal = new IntPtr(-1);
+                if (SetSystemFileCacheSize(maxVal, maxVal, 0)) return 0;
+                int err = Marshal.GetLastWin32Error();
+                return err != 0 ? unchecked((int)(0x80070000u | (uint)(err & 0xFFFF))) : unchecked((int)0xC0000001);
+            }),
+            ("RegistryCache", "清空注册表缓存", () => NtSetSystemInformation(SystemRegistryCacheInformation, IntPtr.Zero, 0)),
+            ("ModifiedPages", "刷新修改页", () => SetMemoryListCommand(MemoryFlushModifiedList)),
+            ("StandbyLists", "清空待机列表", () => SetMemoryListCommand(MemoryPurgeStandbyList))
+        };
+
+        foreach (var s in steps)
+        {
+            var b = QuerySnapshot();
+            var sw = Stopwatch.StartNew();
+            int status = s.action();
+            sw.Stop();
+
+            if (s.key == "ModifiedPages") Thread.Sleep(500);
+
+            var a = QuerySnapshot();
+            if (status == 0) succeeded++;
+
+            stepLogs.Add(new
+            {
+                name = s.name,
+                status,
+                ok = status == 0,
+                elapsedMs = sw.ElapsedMilliseconds,
+                availBeforeMb = b.availMb,
+                availAfterMb = a.availMb
+            });
+        }
+
+        Thread.Sleep(400);
+        var after = QuerySnapshot();
+        swTotal.Stop();
+
+        return new
+        {
+            ok = succeeded == steps.Length,
+            totalSteps = steps.Length,
+            succeededSteps = succeeded,
+            elapsedMs = swTotal.ElapsedMilliseconds,
+            totalMb = after.totalMb,
+            availBeforeMb = before.availMb,
+            availAfterMb = after.availMb,
+            availDeltaMb = (long)after.availMb - (long)before.availMb,
+            standbyBeforeMb = before.standbyMb,
+            standbyAfterMb = after.standbyMb,
+            standbyDeltaMb = (before.standbyMb >= 0 && after.standbyMb >= 0) ? after.standbyMb - before.standbyMb : 0,
+            steps = stepLogs
+        };
+    }
 }

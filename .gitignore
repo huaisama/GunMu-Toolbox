@@ -2,6 +2,7 @@
 bin/
 obj/
 ReleaseExe/
+ReleasePortable/
 .vs/
 *.user
 *.suo
