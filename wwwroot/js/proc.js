@@ -1,4 +1,4 @@
-function ensureProcModal() {
+﻿function ensureProcModal() {
     if (document.getElementById('procModal')) return;
     document.body.insertAdjacentHTML('beforeend', `
         <div id="procModal" class="modal-overlay">
@@ -35,7 +35,7 @@ async function loadTopProcesses() {
     listEl.style.display = 'none';
 
     try {
-        const res = await fetch('http://localhost:5000/api/processes');
+        const res = await fetch('/api/processes');
         const list = await res.json();
         listEl.innerHTML = list.map(p => `
             <div class="clock-row" style="display: flex; justify-content: space-between; align-items: center; padding: 8px 4px; border-bottom: 1px solid #383838;">
@@ -59,7 +59,7 @@ async function loadTopProcesses() {
 
 async function killTopProc(pid, name) {
     if (!confirm(`确定要强制结束 ${name} (PID: ${pid}) 吗？`)) return;
-    const res = await fetch(`http://localhost:5000/api/port/kill?pid=${pid}`, { method: 'POST' });
+    const res = await fetch(`/api/port/kill/${pid}`, { method: 'POST' });
     const data = await res.json();
     if (data.success) loadTopProcesses();
     else alert(data.message || '结束失败，可能需要管理员权限');

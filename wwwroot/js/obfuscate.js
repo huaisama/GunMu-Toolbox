@@ -1,4 +1,4 @@
-let obfMode = 'encode'; // 'encode' | 'decode'
+﻿let obfMode = 'encode'; // 'encode' | 'decode'
 
 function ensureObfuscateModal() {
     if (document.getElementById('obfuscateModal')) return;

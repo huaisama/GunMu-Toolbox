@@ -1,4 +1,4 @@
-function ensureColorModal() {
+﻿function ensureColorModal() {
     if (document.getElementById('colorModal')) return;
     document.body.insertAdjacentHTML('beforeend', `
         <div id="colorModal" class="modal-overlay">
@@ -9,7 +9,7 @@ function ensureColorModal() {
                 <div style="display: flex; gap: 12px; align-items: center; margin-bottom: 16px;">
                     <input type="color" id="color-picker" value="#4CAF50" oninput="syncFromHex(this.value)"
                         style="width: 64px; height: 48px; border: none; background: none; cursor: pointer;">
-                    <button onclick="pickScreenColor()" style="flex: 1; background: #2196F3; color: #fff; border: none; padding: 12px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: bold;">
+                    <button id="pickScreenBtn" onclick="pickScreenColor()" style="flex: 1; background: #2196F3; color: #fff; border: none; padding: 12px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: bold;">
                         启动屏幕吸管取色 (支持桌面任意位置)
                     </button>
                 </div>
@@ -22,7 +22,7 @@ function ensureColorModal() {
                     </div>
                     <div class="clock-row">
                         <span class="city-name">RGB 色值</span>
-                        <input type="text" id="color-rgb" readonly onclick="navigator.clipboard.writeText(this.value)" value="rgb(76, 175, 80)"
+                        <input type="text" id="color-rgb" readonly onclick="copyRgbVal(this)" value="rgb(76, 175, 80)"
                             style="width: 160px; padding: 6px 10px; border-radius: 6px; border: 1px solid #444; background: #1e1e1e; color: #fff; font-family: monospace; text-align: right; cursor: pointer;" title="点击复制">
                     </div>
                 </div>
@@ -41,7 +41,9 @@ function closeColorModal() {
     if (m) m.style.display = 'none';
 }
 
-function syncFromHex(hex) {
+function syncFromHex(raw) {
+    let hex = raw.trim();
+    if (!hex.startsWith('#')) hex = '#' + hex;
     if (!/^#[0-9A-Fa-f]{6}$/.test(hex)) return;
     document.getElementById('color-picker').value = hex;
     document.getElementById('color-hex').value = hex.toUpperCase();
@@ -51,14 +53,28 @@ function syncFromHex(hex) {
     document.getElementById('color-rgb').value = `rgb(${r}, ${g}, ${b})`;
 }
 
+function copyRgbVal(el) {
+    const orig = el.value;
+    navigator.clipboard.writeText(orig);
+    el.value = '已复制!';
+    setTimeout(() => { el.value = orig; }, 800);
+}
+
 async function pickScreenColor() {
-    if (!window.EyeDropper) {
-        alert('当前浏览器不支持原生屏幕吸管，请使用左侧色盘手动选色');
-        return;
-    }
+    const btn = document.getElementById('pickScreenBtn');
+    const origText = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '请在屏幕上点击取色（右键 / ESC 取消）...';
     try {
-        const dropper = new EyeDropper();
-        const result = await dropper.open();
-        syncFromHex(result.sRGBHex);
-    } catch {}
+        const res = await fetch('/api/pick-color');
+        const data = await res.json();
+        if (data.success && data.hex) {
+            syncFromHex(data.hex);
+        }
+    } catch {
+        alert('屏幕取色调用失败，请确认后端正在运行');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = origText;
+    }
 }

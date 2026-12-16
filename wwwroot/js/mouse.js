@@ -1,4 +1,4 @@
-let msModalOpen = false;
+﻿let msModalOpen = false;
 const msBtnCounts = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
 const msLastDownTime = {};
 let msDoubleClickCount = 0;

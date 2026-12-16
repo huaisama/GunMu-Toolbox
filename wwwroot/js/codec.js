@@ -1,4 +1,4 @@
-let codecClockTimer = null;
+﻿let codecClockTimer = null;
 
 function ensureCodecModal() {
     if (document.getElementById('codecModal')) return;

@@ -1,4 +1,4 @@
-const PORT_API_BASE = 'http://localhost:5000';
+﻿
 let currentFoundPid = null;
 
 function ensurePortModal() {
@@ -82,7 +82,7 @@ async function queryPort() {
     currentFoundPid = null;
 
     try {
-        const res = await fetch(`${PORT_API_BASE}/api/port?port=${port}`);
+        const res = await fetch(`/api/port/${port}`);
         const data = await res.json();
         loading.style.display = 'none';
 
@@ -110,7 +110,7 @@ async function killPortProcess() {
     if (!confirm(`确定要强制结束 PID 为 ${currentFoundPid} 的进程吗？`)) return;
 
     try {
-        const res = await fetch(`${PORT_API_BASE}/api/port/kill?pid=${currentFoundPid}`, {
+        const res = await fetch(`/api/port/kill/${currentFoundPid}`, {
             method: 'POST'
         });
         const data = await res.json();

@@ -1,4 +1,4 @@
-function openMemCleanModal() {
+﻿function openMemCleanModal() {
     let modal = document.getElementById('memCleanModal');
     if (!modal) {
         modal = document.createElement('div');

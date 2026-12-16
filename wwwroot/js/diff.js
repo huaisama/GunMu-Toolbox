@@ -1,4 +1,4 @@
-function ensureDiffModal() {
+﻿function ensureDiffModal() {
     if (document.getElementById('diffModal')) return;
     document.body.insertAdjacentHTML('beforeend', `
         <div id="diffModal" class="modal-overlay">

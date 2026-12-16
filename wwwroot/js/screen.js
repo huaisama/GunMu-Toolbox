@@ -1,4 +1,4 @@
-let hzAnimationId = null;
+﻿let hzAnimationId = null;
 const testColors = [
     { name: '纯红 (检查坏点)', hex: '#FF0000' },
     { name: '纯绿 (检查坏点)', hex: '#00FF00' },

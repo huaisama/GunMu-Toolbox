@@ -1,4 +1,4 @@
-function ensureHashModal() {
+﻿function ensureHashModal() {
     if (document.getElementById('hashModal')) return;
     document.body.insertAdjacentHTML('beforeend', `
         <div id="hashModal" class="modal-overlay">

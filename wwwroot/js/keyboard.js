@@ -1,4 +1,4 @@
-const KB_ROWS = [
+﻿const KB_ROWS = [
     [['Esc','Escape',1], ['F1','F1',1], ['F2','F2',1], ['F3','F3',1], ['F4','F4',1], ['F5','F5',1], ['F6','F6',1], ['F7','F7',1], ['F8','F8',1], ['F9','F9',1], ['F10','F10',1], ['F11','F11',1], ['F12','F12',1], ['Del','Delete',1.2]],
     [['`','Backquote',1], ['1','Digit1',1], ['2','Digit2',1], ['3','Digit3',1], ['4','Digit4',1], ['5','Digit5',1], ['6','Digit6',1], ['7','Digit7',1], ['8','Digit8',1], ['9','Digit9',1], ['0','Digit0',1], ['-','Minus',1], ['=','Equal',1], ['Backspace','Backspace',2]],
     [['Tab','Tab',1.5], ['Q','KeyQ',1], ['W','KeyW',1], ['E','KeyE',1], ['R','KeyR',1], ['T','KeyT',1], ['Y','KeyY',1], ['U','KeyU',1], ['I','KeyI',1], ['O','KeyO',1], ['P','KeyP',1], ['[','BracketLeft',1], [']','BracketRight',1], ['\\','Backslash',1.5]],

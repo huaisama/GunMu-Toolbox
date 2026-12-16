@@ -1,4 +1,4 @@
-using Microsoft.Extensions.FileProviders;
+﻿using Microsoft.Extensions.FileProviders;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using System.Diagnostics;
@@ -18,7 +18,6 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
-        // 单实例检测：防止重复双击打开多个窗口，若已运行则自动唤醒并前置已有窗口
         using var mutex = new System.Threading.Mutex(true, @"Global\GunMuToolbox_SingleInstance_Mutex", out bool isNewInstance);
         if (!isNewInstance)
         {
@@ -26,7 +25,6 @@ internal static class Program
             return;
         }
 
-        // 全局未捕获异常弹窗兜底
         System.Windows.Forms.Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         System.Windows.Forms.Application.ThreadException += (_, e) =>
         {
@@ -42,11 +40,9 @@ internal static class Program
 
         try
         {
-            // 启动原生底层反调试守护（仅在 Release 打包发布模式生效）
             StartAntiDebugGuard();
 
             var builder = WebApplication.CreateBuilder(args);
-
             builder.Services.AddCors(options =>
             {
                 options.AddDefaultPolicy(policy => policy.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader());
@@ -55,7 +51,7 @@ internal static class Program
             var app = builder.Build();
             app.UseCors();
 
-            // ================= 1. 静态文件托管（开发读本地目录，打包读内置嵌入资源） =================
+            // ================= 1. 静态文件托管 =================
             var devWwwroot = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, @"..\..\..\wwwroot"));
             if (Directory.Exists(devWwwroot))
             {
@@ -80,7 +76,7 @@ internal static class Program
 
             // ================= 2. 硬件与外设接口 =================
 
-            // [接口 1] 获取硬件信息 (CPU / 内存 / 显卡)
+            // [接口 1] 获取硬件信息 (CPU / 内存 / 显卡 / 操作系统)
             app.MapGet("/api/hardware", () =>
             {
                 try
@@ -116,11 +112,29 @@ internal static class Program
                         }
                     }
 
+                    string osName = Environment.OSVersion.VersionString;
+                    using (var searcher = new ManagementObjectSearcher("SELECT Caption, BuildNumber FROM Win32_OperatingSystem"))
+                    {
+                        foreach (var obj in searcher.Get())
+                        {
+                            var caption = obj["Caption"]?.ToString()?.Trim() ?? "";
+                            var build = obj["BuildNumber"]?.ToString()?.Trim() ?? "";
+                            if (int.TryParse(build, out int b) && b >= 22000)
+                                caption = caption.Replace("Windows 10", "Windows 11");
+                            if (!string.IsNullOrEmpty(caption))
+                            {
+                                osName = string.IsNullOrEmpty(build) ? caption : $"{caption} (Build {build})";
+                            }
+                            break;
+                        }
+                    }
+
                     return Results.Ok(new
                     {
                         cpu = cpuName,
                         memory = $"{totalMemoryGb} GB",
-                        gpu = gpus.Count > 0 ? string.Join(" / ", gpus) : "未知显卡"
+                        gpu = gpus.Count > 0 ? string.Join(" / ", gpus) : "未知显卡",
+                        os = osName
                     });
                 }
                 catch (Exception ex)
@@ -184,7 +198,7 @@ internal static class Program
 
             // ================= 3. 开发与网络接口 =================
 
-            // [接口 3] 一键网络诊断 (内网 IP + Ping 延迟)
+            // [接口 3] 一键网络诊断（对齐前端 aliDns / steam / github 扁平字段，采用 TCP 443 握手测通防禁 Ping）
             app.MapGet("/api/network", async () =>
             {
                 string localIp = "未获取到内网 IP";
@@ -197,36 +211,46 @@ internal static class Program
                 }
                 catch { }
 
-                var targets = new[]
-                {
-                    new { name = "阿里 DNS (223.5.5.5)", host = "223.5.5.5" },
-                    new { name = "腾讯 DNS (119.29.29.29)", host = "119.29.29.29" },
-                    new { name = "Steam 社区", host = "steamcommunity.com" },
-                    new { name = "GitHub", host = "github.com" }
-                };
-
-                var tasks = targets.Select(async t =>
+                async Task<string> PingHostAsync(string host)
                 {
                     try
                     {
                         using var ping = new Ping();
-                        var reply = await ping.SendPingAsync(t.host, 2500);
-                        return new
-                        {
-                            t.name,
-                            t.host,
-                            success = reply.Status == IPStatus.Success,
-                            latency = reply.Status == IPStatus.Success ? $"{reply.RoundtripTime} ms" : "超时"
-                        };
+                        var reply = await ping.SendPingAsync(host, 2000);
+                        return reply.Status == IPStatus.Success ? $"{reply.RoundtripTime} ms" : "超时";
                     }
-                    catch
-                    {
-                        return new { t.name, t.host, success = false, latency = "无法连接" };
-                    }
-                });
+                    catch { return "不可达"; }
+                }
 
-                var results = await Task.WhenAll(tasks);
-                return Results.Ok(new { localIp, results });
+                async Task<string> TcpPingAsync(string host, int port)
+                {
+                    try
+                    {
+                        var sw = Stopwatch.StartNew();
+                        using var tcp = new TcpClient();
+                        var connectTask = tcp.ConnectAsync(host, port);
+                        if (await Task.WhenAny(connectTask, Task.Delay(2500)) != connectTask)
+                            return "超时";
+                        await connectTask;
+                        sw.Stop();
+                        return $"{sw.ElapsedMilliseconds} ms";
+                    }
+                    catch { return "不可达"; }
+                }
+
+                var tAli = PingHostAsync("223.5.5.5");
+                var tSteam = TcpPingAsync("steamcommunity.com", 443);
+                var tGithub = TcpPingAsync("github.com", 443);
+
+                await Task.WhenAll(tAli, tSteam, tGithub);
+
+                return Results.Ok(new
+                {
+                    localIp,
+                    aliDns = tAli.Result,
+                    steam = tSteam.Result,
+                    github = tGithub.Result
+                });
             });
 
             // [接口 4] 局域网同网段并发扫描
@@ -242,7 +266,7 @@ internal static class Program
                 catch { }
 
                 if (string.IsNullOrEmpty(localIp))
-                    return Results.BadRequest(new { message = "无法确定当前局域网网段" });
+                    return Results.BadRequest(new { success = false, message = "无法确定当前局域网网段" });
 
                 var parts = localIp.Split('.');
                 string subnet = $"{parts[0]}.{parts[1]}.{parts[2]}";
@@ -253,20 +277,21 @@ internal static class Program
                     try
                     {
                         using var ping = new Ping();
-                        var reply = await ping.SendPingAsync(ip, 350);
+                        var reply = await ping.SendPingAsync(ip, 300);
                         if (reply.Status == IPStatus.Success)
                         {
-                            string hostName = ip == localIp ? "本机" : "";
-                            if (string.IsNullOrEmpty(hostName))
+                            string hostName = ip == localIp ? "本机" : "在线设备";
+                            if (ip != localIp)
                             {
                                 try
                                 {
-                                    var entry = await Dns.GetHostEntryAsync(ip);
-                                    hostName = entry.HostName;
+                                    var dnsTask = Dns.GetHostEntryAsync(ip);
+                                    if (await Task.WhenAny(dnsTask, Task.Delay(250)) == dnsTask)
+                                        hostName = (await dnsTask).HostName;
                                 }
-                                catch { hostName = "在线设备"; }
+                                catch { }
                             }
-                            return new { ip, hostName, latency = $"{reply.RoundtripTime} ms", isSelf = ip == localIp };
+                            return new { ip, hostName, ms = reply.RoundtripTime, latency = $"{reply.RoundtripTime} ms", isSelf = ip == localIp };
                         }
                     }
                     catch { }
@@ -274,21 +299,42 @@ internal static class Program
                 });
 
                 var found = (await Task.WhenAll(tasks)).Where(x => x != null).ToList();
-                return Results.Ok(new { subnet = $"{subnet}.0/24", localIp, devices = found });
+                return Results.Ok(new { success = true, subnet = $"{subnet}.0/24", localIp, devices = found });
             });
 
             // [接口 5] 查询当前公网出口 IP
             app.MapGet("/api/public-ip", async () =>
             {
-                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
-                string[] apis = { "https://api.ipify.org", "https://ifconfig.me/ip", "https://icanhazip.com" };
-                foreach (var api in apis)
+                var handler = new HttpClientHandler { UseProxy = false };
+                using var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(3) };
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0");
+
+                string[] apis =
                 {
+                    "https://4.ipw.cn",
+                    "http://ip.3322.net",
+                    "https://myip.ipip.net",
+                    "https://ddns.oray.com/checkip",
+                    "https://api.ipify.org"
+                };
+
+                var tasks = apis.Select(async api =>
+                {
+                    var text = await http.GetStringAsync(api);
+                    var m = Regex.Match(text, @"\b(?:\d{1,3}\.){3}\d{1,3}\b");
+                    if (m.Success) return m.Value;
+                    throw new Exception("No IP");
+                }).ToList();
+
+                while (tasks.Count > 0)
+                {
+                    var finished = await Task.WhenAny(tasks);
+                    tasks.Remove(finished);
                     try
                     {
-                        var ip = (await http.GetStringAsync(api)).Trim();
+                        var ip = await finished;
                         if (!string.IsNullOrWhiteSpace(ip))
-                            return Results.Ok(new { ip });
+                            return Results.Ok(new { success = true, ip });
                     }
                     catch { }
                 }
@@ -362,7 +408,8 @@ internal static class Program
                 try
                 {
                     string sys32 = Environment.GetFolderPath(Environment.SpecialFolder.System);
-                    switch (action.ToLowerInvariant())
+                    string winDir = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+                    switch (action.Trim().ToLowerInvariant())
                     {
                         case "flushdns":
                             var dnsPsi = new ProcessStartInfo(Path.Combine(sys32, "ipconfig.exe"), "/flushdns")
@@ -372,31 +419,36 @@ internal static class Program
                                 CreateNoWindow = true
                             };
                             using (var p = Process.Start(dnsPsi)) p?.WaitForExit();
-                            return Results.Ok(new { message = "已成功刷新本地 DNS 解析缓存！" });
+                            return Results.Ok(new { success = true, message = "已成功刷新本地 DNS 解析缓存！" });
 
                         case "devmgmt":
                             Process.Start(new ProcessStartInfo(Path.Combine(sys32, "mmc.exe"), Path.Combine(sys32, "devmgmt.msc")) { UseShellExecute = true });
-                            return Results.Ok(new { message = "已打开设备管理器" });
+                            return Results.Ok(new { success = true, message = "已打开设备管理器" });
 
                         case "services":
                             Process.Start(new ProcessStartInfo(Path.Combine(sys32, "mmc.exe"), Path.Combine(sys32, "services.msc")) { UseShellExecute = true });
-                            return Results.Ok(new { message = "已打开本地服务管理器" });
+                            return Results.Ok(new { success = true, message = "已打开本地服务管理器" });
+
+                        case "ncpa":
+                            Process.Start(new ProcessStartInfo(Path.Combine(sys32, "rundll32.exe"), "shell32.dll,Control_RunDLL ncpa.cpl") { UseShellExecute = true });
+                            return Results.Ok(new { success = true, message = "已打开网络适配器设置" });
+
+                        case "env":
+                        case "sysdm":
+                            Process.Start(new ProcessStartInfo("SystemPropertiesAdvanced.exe") { UseShellExecute = true });
+                            return Results.Ok(new { success = true, message = "已打开环境变量设置面板" });
 
                         case "regedit":
-                            Process.Start(new ProcessStartInfo(Path.Combine(sys32, "regedit.exe")) { UseShellExecute = true });
-                            return Results.Ok(new { message = "已打开注册表编辑器" });
-
-                        case "sysdm":
-                            Process.Start(new ProcessStartInfo(Path.Combine(sys32, "rundll32.exe"), "shell32.dll,Control_RunDLL sysdm.cpl,,3") { UseShellExecute = true });
-                            return Results.Ok(new { message = "已打开系统属性（环境变量面板）" });
+                            Process.Start(new ProcessStartInfo(Path.Combine(winDir, "regedit.exe")) { UseShellExecute = true });
+                            return Results.Ok(new { success = true, message = "已打开注册表编辑器" });
 
                         default:
-                            return Results.BadRequest(new { message = "不支持的系统指令" });
+                            return Results.BadRequest(new { success = false, message = $"未知指令: {action}" });
                     }
                 }
                 catch (Exception ex)
                 {
-                    return Results.BadRequest(new { message = $"执行失败: {ex.Message}" });
+                    return Results.BadRequest(new { success = false, message = $"执行失败: {ex.Message}" });
                 }
             });
 
@@ -424,6 +476,7 @@ internal static class Program
 
                 return Results.Ok(list);
             });
+
             // [接口 9] 内核级 6 步深度内存清理
             app.MapPost("/api/memclean", async () =>
             {
@@ -438,6 +491,107 @@ internal static class Program
                 }
             });
 
+            // [接口 10] 零闪烁双缓冲屏幕像素拾色器
+            app.MapGet("/api/pick-color", async () =>
+            {
+                var tcs = new TaskCompletionSource<string?>();
+                var thread = new Thread(() =>
+                {
+                    try
+                    {
+                        var bounds = SystemInformation.VirtualScreen;
+                        int w = bounds.Width;
+                        int h = bounds.Height;
+                        var screenBmp = new System.Drawing.Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                        using (var g = System.Drawing.Graphics.FromImage(screenBmp))
+                        {
+                            g.CopyFromScreen(bounds.Location, System.Drawing.Point.Empty, bounds.Size);
+                        }
+
+                        int[] pixels = new int[w * h];
+                        var bmpData = screenBmp.LockBits(new System.Drawing.Rectangle(0, 0, w, h), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+                        Marshal.Copy(bmpData.Scan0, pixels, 0, pixels.Length);
+                        screenBmp.UnlockBits(bmpData);
+
+                        using var overlay = new SmoothOverlayForm(screenBmp)
+                        {
+                            Location = bounds.Location,
+                            Size = bounds.Size
+                        };
+
+                        var tip = new Label
+                        {
+                            AutoSize = true,
+                            BackColor = System.Drawing.Color.FromArgb(230, 24, 24, 27),
+                            ForeColor = System.Drawing.Color.White,
+                            Font = new System.Drawing.Font("Consolas", 10f, System.Drawing.FontStyle.Bold),
+                            Padding = new Padding(10, 6, 10, 6),
+                            Text = " 移动鼠标预览 · 左键确认 · 右键/ESC取消 "
+                        };
+                        overlay.Controls.Add(tip);
+
+                        overlay.MouseMove += (_, e) =>
+                        {
+                            int px = Math.Clamp(e.X, 0, w - 1);
+                            int py = Math.Clamp(e.Y, 0, h - 1);
+                            int argb = pixels[py * w + px];
+                            int r = (argb >> 16) & 0xFF;
+                            int gVal = (argb >> 8) & 0xFF;
+                            int b = argb & 0xFF;
+                            tip.Text = $" #{r:X2}{gVal:X2}{b:X2}  RGB({r},{gVal},{b})  [左键确认 / 右键取消] ";
+                            int tx = e.X + 18;
+                            int ty = e.Y + 18;
+                            if (tx + tip.Width > w) tx = e.X - tip.Width - 12;
+                            if (ty + tip.Height > h) ty = e.Y - tip.Height - 12;
+                            tip.Location = new System.Drawing.Point(tx, ty);
+                        };
+
+                        overlay.MouseClick += (_, e) =>
+                        {
+                            if (e.Button == MouseButtons.Left)
+                            {
+                                int px = Math.Clamp(e.X, 0, w - 1);
+                                int py = Math.Clamp(e.Y, 0, h - 1);
+                                int argb = pixels[py * w + px];
+                                int r = (argb >> 16) & 0xFF;
+                                int gVal = (argb >> 8) & 0xFF;
+                                int b = argb & 0xFF;
+                                tcs.TrySetResult($"#{r:X2}{gVal:X2}{b:X2}");
+                                overlay.Close();
+                            }
+                            else if (e.Button == MouseButtons.Right)
+                            {
+                                tcs.TrySetResult(null);
+                                overlay.Close();
+                            }
+                        };
+
+                        overlay.KeyDown += (_, e) =>
+                        {
+                            if (e.KeyCode == Keys.Escape)
+                            {
+                                tcs.TrySetResult(null);
+                                overlay.Close();
+                            }
+                        };
+
+                        System.Windows.Forms.Application.Run(overlay);
+                        screenBmp.Dispose();
+                        tcs.TrySetResult(null);
+                    }
+                    catch
+                    {
+                        tcs.TrySetResult(null);
+                    }
+                });
+                thread.SetApartmentState(ApartmentState.STA);
+                thread.Start();
+
+                var hex = await tcs.Task;
+                return hex != null
+                    ? Results.Ok(new { success = true, hex })
+                    : Results.Ok(new { success = false, message = "已取消取色" });
+            });
 
             // ================= 5. 启动本地后端服务并拉起原生 WebView2 桌面窗体 =================
             int port = GetAvailablePort(5000);
@@ -517,7 +671,7 @@ internal static class Program
         IntPtr hWnd = FindWindow(null, windowTitle);
         if (hWnd != IntPtr.Zero)
         {
-            ShowWindow(hWnd, 9); // SW_RESTORE：若窗口已最小化则先恢复
+            ShowWindow(hWnd, 9);
             SetForegroundWindow(hWnd);
         }
         else
@@ -578,16 +732,41 @@ internal static class Program
     private static extern bool IsDebuggerPresent();
 }
 
-// ================= 7. 内核级 6 步深度内存清理引擎 =================
+// ================= 7. 零闪烁双缓冲全屏取色遮罩窗体 =================
+internal sealed class SmoothOverlayForm : Form
+{
+    private readonly System.Drawing.Bitmap _bg;
+
+    public SmoothOverlayForm(System.Drawing.Bitmap bg)
+    {
+        _bg = bg;
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.Manual;
+        TopMost = true;
+        ShowInTaskbar = false;
+        Cursor = Cursors.Cross;
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
+        UpdateStyles();
+    }
+
+    protected override void OnPaintBackground(PaintEventArgs e) { }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        e.Graphics.DrawImageUnscaled(_bg, 0, 0);
+    }
+}
+
+// ================= 8. 内核级 6 步深度内存清理引擎 =================
 internal static class MemoryCleaner
 {
     private const uint SE_PRIVILEGE_ENABLED = 0x00000002;
     private const uint TOKEN_ADJUST_PRIVILEGES = 0x0020;
     private const uint TOKEN_QUERY = 0x0008;
 
-    private const int SystemMemoryListInformation = 80;       // 0x50
-    private const int SystemCombinePhysicalMemoryInfo = 130; // 0x82
-    private const int SystemRegistryCacheInformation = 155;  // 0x9B
+    private const int SystemMemoryListInformation = 80;
+    private const int SystemCombinePhysicalMemoryInfo = 130;
+    private const int SystemRegistryCacheInformation = 155;
 
     private const int MemoryEmptyWorkingSets = 2;
     private const int MemoryFlushModifiedList = 3;

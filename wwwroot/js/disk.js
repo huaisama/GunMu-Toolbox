@@ -1,4 +1,4 @@
-function ensureDiskModal() {
+﻿function ensureDiskModal() {
     if (document.getElementById('diskModal')) return;
     document.body.insertAdjacentHTML('beforeend', `
         <div id="diskModal" class="modal-overlay">
@@ -38,20 +38,20 @@ async function loadDiskAndBattery() {
     const batEl = document.getElementById('bat-status-val');
     const listEl = document.getElementById('diskList');
     try {
-        const res = await fetch('http://localhost:5000/api/disk-battery');
+        const res = await fetch('/api/disk-battery');
         const data = await res.json();
-        batEl.textContent = data.battery;
+        batEl.textContent = (typeof data.battery === "object" && data.battery !== null) ? (data.battery.hasBattery ? `${data.battery.charge}% · ${data.battery.statusText}` : data.battery.statusText) : data.battery;
 
         listEl.innerHTML = data.disks.map(d => {
-            const barColor = d.usedPercent > 85 ? '#ff5252' : (d.usedPercent > 70 ? '#ff9800' : '#4CAF50');
+            const barColor = (d.usedPercent ?? d.percent) > 85 ? '#ff5252' : ((d.usedPercent ?? d.percent) > 70 ? '#ff9800' : '#4CAF50');
             return `
                 <div style="margin-bottom: 12px;">
                     <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px;">
                         <strong style="color: #fff;">本地磁盘 (${d.name})</strong>
-                        <span style="color: #ccc;">可用 <strong style="color: #4CAF50;">${d.freeGb} GB</strong> / 共 ${d.totalGb} GB (${d.usedPercent}%)</span>
+                        <span style="color: #ccc;">可用 <strong style="color: #4CAF50;">${d.freeGb} GB</strong> / 共 ${d.totalGb} GB (${(d.usedPercent ?? d.percent)}%)</span>
                     </div>
                     <div style="width: 100%; height: 8px; background: #1a1a1a; border-radius: 4px; overflow: hidden;">
-                        <div style="width: ${d.usedPercent}%; height: 100%; background: ${barColor};"></div>
+                        <div style="width: ${(d.usedPercent ?? d.percent)}%; height: 100%; background: ${barColor};"></div>
                     </div>
                 </div>
             `;

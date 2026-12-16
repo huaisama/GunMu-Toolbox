@@ -1,4 +1,4 @@
-// 1. 同步注入密码生成器弹窗 DOM
+﻿// 1. 同步注入密码生成器弹窗 DOM
 if (!document.getElementById('passwordModal')) {
     document.body.insertAdjacentHTML('beforeend', `
         <div id="passwordModal" class="modal-overlay">

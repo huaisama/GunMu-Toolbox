@@ -1,4 +1,4 @@
-let audioCtx = null;
+﻿let audioCtx = null;
 let currentNodes = [];
 let masterGain = null;
 let sweepTimer = null;

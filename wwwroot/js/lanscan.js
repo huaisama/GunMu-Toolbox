@@ -1,4 +1,4 @@
-function ensureLanModal() {
+﻿function ensureLanModal() {
     if (document.getElementById('lanModal')) return;
     document.body.insertAdjacentHTML('beforeend', `
         <div id="lanModal" class="modal-overlay">
@@ -46,16 +46,16 @@ async function startLanAndPubScan() {
     listEl.style.display = 'none';
 
     // 1. 查公网 IP
-    fetch('http://localhost:5000/api/public-ip')
+    fetch('/api/public-ip')
         .then(r => r.json())
-        .then(d => { pubEl.textContent = d.success ? d.ip : '获取失败'; })
+        .then(d => { pubEl.textContent = (d.ip || d.success) ? d.ip : '获取失败'; })
         .catch(() => { pubEl.textContent = '后端未连接'; });
 
     // 2. 扫局域网设备
     try {
-        const res = await fetch('http://localhost:5000/api/lan-scan');
+        const res = await fetch('/api/lan-scan');
         const data = await res.json();
-        if (!data.success) {
+        if (!data.devices && !data.success) {
             loading.textContent = data.message;
             return;
         }
@@ -63,7 +63,7 @@ async function startLanAndPubScan() {
             data.devices.map(d => `
                 <div class="clock-row" style="padding: 6px 4px; font-size: 13px;">
                     <span style="color: #fff; font-family: monospace;">${d.ip} <span style="color: #888; font-size: 12px;">${d.hostName ? `(${d.hostName})` : ''}</span></span>
-                    <span style="color: #4CAF50;">${d.ms} ms</span>
+                    <span style="color: #4CAF50;">${d.ms ?? d.latency}</span>
                 </div>
             `).join('');
         loading.style.display = 'none';

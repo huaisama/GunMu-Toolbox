@@ -1,4 +1,4 @@
-// 1. 同步注入弹窗 DOM（确保下面获取 modal 时元素已存在）
+﻿// 1. 同步注入弹窗 DOM（确保下面获取 modal 时元素已存在）
 if (!document.getElementById('clockModal')) {
     document.body.insertAdjacentHTML('beforeend', `
         <div id="clockModal" class="modal-overlay">

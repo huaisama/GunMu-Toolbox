@@ -1,4 +1,4 @@
-function ensureNetworkModal() {
+﻿function ensureNetworkModal() {
     if (document.getElementById('networkModal')) return;
     document.body.insertAdjacentHTML('beforeend', `
         <div id="networkModal" class="modal-overlay">
@@ -68,7 +68,7 @@ async function runNetworkTest() {
     document.getElementById('netError').style.display = 'none';
 
     try {
-        const res = await fetch('http://localhost:5000/api/network');
+        const res = await fetch('/api/network');
         const data = await res.json();
 
         document.getElementById('net-local-ip').textContent = data.localIp;

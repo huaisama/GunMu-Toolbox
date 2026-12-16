@@ -1,4 +1,4 @@
-/*! lunar-javascript v1.7.9 */
+﻿/*! lunar-javascript v1.7.9 */
 ;(function(root,factory){
   if (typeof define==='function'&&define.amd){
     define(factory);

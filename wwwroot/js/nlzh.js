@@ -1,4 +1,4 @@
-// 1. 同步注入农历转换弹窗 DOM
+﻿// 1. 同步注入农历转换弹窗 DOM
 if (!document.getElementById('lunarModal')) {
     document.body.insertAdjacentHTML('beforeend', `
         <div id="lunarModal" class="modal-overlay">

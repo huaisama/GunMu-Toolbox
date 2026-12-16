@@ -1,4 +1,4 @@
-// 1. 同步注入硬件检测弹窗 DOM
+﻿// 1. 同步注入硬件检测弹窗 DOM
 if (!document.getElementById('hardwareModal')) {
     document.body.insertAdjacentHTML('beforeend', `
         <div id="hardwareModal" class="modal-overlay">
@@ -26,7 +26,7 @@ function openHardwareModal() {
     document.getElementById('hardwareError').style.display = 'none';
 
     // 请求 C# 后端的数据
-    fetch('http://localhost:5000/api/hardware')
+    fetch('/api/hardware')
         .then(response => response.json())
         .then(data => {
             document.getElementById('hw-cpu').textContent = data.cpu;

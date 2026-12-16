@@ -1,4 +1,4 @@
-function ensureSysCtrlModal() {
+﻿function ensureSysCtrlModal() {
     if (document.getElementById('sysCtrlModal')) return;
     document.body.insertAdjacentHTML('beforeend', `
         <div id="sysCtrlModal" class="modal-overlay">
@@ -51,10 +51,10 @@ async function runSysCmd(cmd) {
     msgEl.style.color = '#ff9800';
 
     try {
-        const res = await fetch(`http://localhost:5000/api/sys/exec?cmd=${cmd}`, { method: 'POST' });
+        const res = await fetch(`/api/sys/exec/${cmd}`, { method: 'POST' });
         const data = await res.json();
         msgEl.textContent = data.message;
-        msgEl.style.color = data.success ? '#4CAF50' : '#ff5252';
+        msgEl.style.color = (res.ok || data.success) ? '#4CAF50' : '#ff5252';
     } catch {
         msgEl.textContent = '执行失败！请确保 C# 后端正在运行。';
         msgEl.style.color = '#ff5252';

@@ -1,4 +1,4 @@
-let loadedImgObj = null;
+﻿let loadedImgObj = null;
 let loadedImgName = 'image';
 
 function ensureImgToolModal() {

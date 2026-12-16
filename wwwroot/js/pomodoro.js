@@ -1,4 +1,4 @@
-let pomoTimer = null;
+﻿let pomoTimer = null;
 let pomoSecondsLeft = 25 * 60;
 
 function ensurePomoModal() {
